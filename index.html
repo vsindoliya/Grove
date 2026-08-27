@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grove — private habit tracking</title>
+<link rel="icon" type="image/svg+xml" href="icon-source.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="shortcut icon" href="favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="vendor/chart.umd.js"></script>
+<style>
+/* ============================================================
+   GROVE — Habit Tracker
+   Design concept: habits as a growing grove. Progress reads as
+   growth rings / sprouting rather than generic fire-streak UI.
+   ============================================================ */
+:root{
+  --bg:            #FAFBF8;
+  --bg-sunk:       #F1F4EF;
+  --surface:       #FFFFFF;
+  --border:        #E4E9E1;
+  --border-soft:   #EDF1EA;
+  --text:          #1C2621;
+  --text-soft:     #5B6960;
+  --text-faint:    #93A199;
+
+  --green-900:     #16382A;
+  --green-700:     #2F6B4F;
+  --green-500:     #4C8A68;
+  --green-300:     #8FBF9F;
+  --green-100:     #E1EFE4;
+
+  --amber:         #D99A3D;
+  --amber-100:     #FBEFDA;
+  --clay:          #C97456;
+  --clay-100:      #F7E6DE;
+  --sky:           #6B8CAE;
+  --sky-100:       #E5EDF4;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+
+  --shadow-sm: 0 1px 2px rgba(28,38,33,0.05), 0 1px 1px rgba(28,38,33,0.04);
+  --shadow-md: 0 6px 20px rgba(28,38,33,0.07), 0 2px 6px rgba(28,38,33,0.04);
+
+  --font-display: 'Fraunces', serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --nav-w: 232px;
+}
+
+*{box-sizing:border-box; margin:0; padding:0;}
+html{-webkit-text-size-adjust:100%;}
+body{
+  font-family:var(--font-body);
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  line-height:1.45;
+}
+button{font-family:inherit; cursor:pointer;}
+input,select,textarea{font-family:inherit; font-size:inherit;}
+a{color:inherit;}
+::selection{background:var(--green-100); color:var(--green-900);}
+
+/* focus visibility */
+:focus-visible{outline:2px solid var(--green-500); outline-offset:2px; border-radius:4px;}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;}
+}
+
+.hidden{display:none !important;}
+
+/* ---------------- Layout shell ---------------- */
+.app-shell{
+  display:flex;
+  min-height:100vh;
+}
+
+/* Sidebar */
+.sidebar{
+  width:var(--nav-w);
+  flex-shrink:0;
+  background:var(--surface);
+  border-right:1px solid var(--border-soft);
+  padding:28px 18px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  position:sticky;
+  top:0;
+  height:100vh;
+  overflow-y:auto;
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:2px 10px 22px 10px;
+}
+.brand-mark{
+  width:30px; height:30px; flex-shrink:0;
+}
+.brand-name{
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:20px;
+  letter-spacing:0.2px;
+  color:var(--green-900);
+}
+.nav-item{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:10px 12px;
+  border-radius:var(--radius-sm);
+  color:var(--text-soft);
+  font-size:14.5px;
+  font-weight:500;
+  border:none;
+  background:transparent;
+  text-align:left;
+  width:100%;
+  transition:background .15s ease, color .15s ease;
+}
+.nav-item svg{width:18px; height:18px; flex-shrink:0; opacity:.85;}
+.nav-item:hover{background:var(--bg-sunk); color:var(--text);}
+.nav-item.active{background:var(--green-100); color:var(--green-900); font-weight:600;}
+.nav-spacer{flex:1;}
+.sidebar-foot{
+  padding:10px 12px;
+  font-size:12px;
+  color:var(--text-faint);
+  border-top:1px solid var(--border-soft);
+  margin-top:8px;
+  padding-top:16px;
+}
+
+/* Main */
+.main{
+  flex:1;
+  min-width:0;
+  padding:30px 34px 90px 34px;
+}
+.view{display:none;}
+.view.active{display:block;}
+
+.page-head{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:16px;
+  margin-bottom:22px;
+  flex-wrap:wrap;
+}
+.page-head h1{
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:28px;
+  color:var(--green-900);
+  letter-spacing:0.1px;
+}
+.page-sub{
+  color:var(--text-soft);
+  font-size:14px;
+  margin-top:4px;
+}
+
+.btn{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:10px 16px;
+  border-radius:999px;
+  font-size:14px;
+  font-weight:600;
+  border:1px solid transparent;
+  transition:transform .12s ease, box-shadow .12s ease, background .15s ease;
+}
+.btn:active{transform:scale(0.97);}
+.btn-primary{background:var(--green-700); color:#fff; box-shadow:var(--shadow-sm);}
+.btn-primary:hover{background:var(--green-900);}
+.btn-ghost{background:var(--surface); color:var(--text); border-color:var(--border);}
+.btn-ghost:hover{background:var(--bg-sunk);}
+.btn-sm{padding:6px 12px; font-size:12.5px;}
+.btn-danger{background:var(--clay-100); color:var(--clay);}
+.btn-danger:hover{background:#f0d3c6;}
+.btn svg{width:15px;height:15px;}
+.icon-btn{
+  width:32px; height:32px;
+  display:inline-flex; align-items:center; justify-content:center;
+  border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text-soft);
+}
+.icon-btn:hover{background:var(--bg-sunk); color:var(--text);}
+.icon-btn svg{width:16px;height:16px;}
+
+/* Cards */
+.card{
+  background:var(--surface);
+  border:1px solid var(--border-soft);
+  border-radius:var(--radius-md);
+  box-shadow:var(--shadow-sm);
+}
+.card-pad{padding:20px;}
+
+/* Mobile bottom nav */
+.bottom-nav{display:none;}
+
+/* ---------------- Motivational banner ---------------- */
+.hero-banner{
+  background:linear-gradient(135deg, var(--green-900) 0%, var(--green-700) 100%);
+  border-radius:var(--radius-lg);
+  padding:26px 28px;
+  color:#fff;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+  margin-bottom:22px;
+  position:relative;
+  overflow:hidden;
+}
+.hero-banner::after{
+  content:"";
+  position:absolute; right:-40px; top:-40px;
+  width:200px; height:200px;
+  background:radial-gradient(circle, rgba(255,255,255,0.09) 0%, transparent 70%);
+}
+.hero-text{position:relative; z-index:1;}
+.hero-eyebrow{font-size:12px; letter-spacing:0.08em; text-transform:uppercase; opacity:0.75; font-weight:600;}
+.hero-msg{font-family:var(--font-display); font-size:22px; font-weight:600; margin-top:6px; max-width:520px;}
+.hero-ring-wrap{position:relative; z-index:1; flex-shrink:0;}
+
+/* ---------------- Stat grid ---------------- */
+.stat-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(168px, 1fr));
+  gap:14px;
+  margin-bottom:22px;
+}
+.stat-card{
+  padding:16px 18px;
+}
+.stat-label{
+  font-size:12px; color:var(--text-soft); font-weight:600;
+  text-transform:uppercase; letter-spacing:0.04em;
+  display:flex; align-items:center; gap:6px;
+}
+.stat-value{
+  font-family:var(--font-mono);
+  font-size:26px; font-weight:700; color:var(--green-900);
+  margin-top:8px;
+}
+.stat-value small{font-size:14px; font-weight:600; color:var(--text-faint);}
+.stat-delta{font-size:12px; margin-top:4px; color:var(--text-soft);}
+.stat-delta.up{color:var(--green-700);}
+.stat-delta.down{color:var(--clay);}
+
+/* ---------------- Section layout ---------------- */
+.section-row{display:grid; grid-template-columns:1.4fr 1fr; gap:18px; margin-bottom:22px; align-items:start;}
+.section-title{
+  font-family:var(--font-display); font-weight:600; font-size:18px; color:var(--green-900);
+  display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;
+}
+.muted{color:var(--text-soft); font-size:13px;}
+
+/* ---------------- Today habit rows ---------------- */
+.habit-row{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:13px 14px;
+  border-radius:var(--radius-sm);
+  border:1px solid var(--border-soft);
+  margin-bottom:9px;
+  background:var(--surface);
+  transition:background .15s ease, border-color .15s ease;
+}
+.habit-row:hover{border-color:var(--border);}
+.habit-row.done{background:var(--green-100); border-color:var(--green-300);}
+.habit-check{
+  width:26px; height:26px; border-radius:8px;
+  border:2px solid var(--border);
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0; background:#fff;
+  transition:all .15s ease;
+}
+.habit-row.done .habit-check{background:var(--green-700); border-color:var(--green-700); color:#fff;}
+.habit-check svg{width:14px; height:14px; opacity:0;}
+.habit-row.done .habit-check svg{opacity:1;}
+.habit-icon{
+  width:34px; height:34px; border-radius:9px; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:16px;
+}
+.habit-main{flex:1; min-width:0;}
+.habit-name{font-weight:600; font-size:14.5px;}
+.habit-meta{font-size:12px; color:var(--text-soft); margin-top:2px; display:flex; gap:10px; flex-wrap:wrap;}
+.habit-streak{
+  font-family:var(--font-mono); font-size:12.5px; font-weight:600; color:var(--green-700);
+  display:flex; align-items:center; gap:4px; flex-shrink:0;
+}
+.habit-progress-mini{
+  width:64px; height:6px; border-radius:4px; background:var(--bg-sunk); overflow:hidden; flex-shrink:0;
+}
+.habit-progress-mini > div{height:100%; background:var(--green-500); border-radius:4px;}
+.numeric-input{
+  display:flex; align-items:center; gap:6px; flex-shrink:0;
+}
+.numeric-input input{
+  width:52px; padding:5px 6px; border-radius:7px; border:1px solid var(--border);
+  text-align:center; font-family:var(--font-mono); font-size:13px;
+}
+.numeric-input span{font-size:11.5px; color:var(--text-faint);}
+.row-actions{display:flex; gap:6px; flex-shrink:0;}
+
+/* ---------------- Table (habits list) ---------------- */
+.tbl{width:100%; border-collapse:collapse;}
+.tbl th{
+  text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:0.04em;
+  color:var(--text-faint); font-weight:600; padding:8px 10px; border-bottom:1px solid var(--border-soft);
+}
+.tbl td{padding:11px 10px; border-bottom:1px solid var(--border-soft); font-size:13.5px; vertical-align:middle;}
+.tbl tr:last-child td{border-bottom:none;}
+.pill{
+  display:inline-flex; align-items:center; padding:3px 10px; border-radius:999px;
+  font-size:11.5px; font-weight:600;
+}
+
+/* ---------------- Monthly grid ---------------- */
+.grid-scroll{overflow-x:auto; padding-bottom:6px;}
+.month-grid{border-collapse:separate; border-spacing:0; min-width:100%;}
+.month-grid th, .month-grid td{padding:0; text-align:center;}
+.month-grid thead th{
+  font-size:10.5px; color:var(--text-faint); font-weight:600; padding-bottom:8px; padding-top:4px;
+}
+.month-grid .habit-label-col{
+  text-align:left; position:sticky; left:0; background:var(--surface); z-index:2;
+  padding:8px 14px 8px 4px; min-width:170px; max-width:170px;
+}
+.month-grid thead .habit-label-col{background:transparent;}
+.mg-habit-name{font-weight:600; font-size:13px;}
+.mg-habit-target{font-size:11px; color:var(--text-faint); margin-top:1px;}
+.mg-day-cell{width:26px; height:26px; padding:2px !important;}
+.mg-day-cell.weekend .day-dot{background:var(--bg-sunk);}
+.day-dot{
+  width:22px; height:22px; border-radius:6px; margin:0 auto;
+  border:1.5px solid var(--border); background:#fff; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:transform .1s ease;
+}
+.day-dot:hover{transform:scale(1.12);}
+.day-dot.filled{background:var(--green-500); border-color:var(--green-500);}
+.day-dot.partial{background:var(--amber); border-color:var(--amber);}
+.day-dot.future{opacity:0.35; cursor:default;}
+.day-dot.na{
+  background:transparent; border-color:transparent; cursor:default;
+}
+.day-dot.na::after{content:"–"; color:var(--border); font-size:11px; line-height:1;}
+.mg-goal-col{font-family:var(--font-mono); font-size:12px; color:var(--text-soft); padding:0 8px !important; white-space:nowrap;}
+.week-band-1{background:rgba(76,138,104,0.035);}
+.week-band-2{background:rgba(107,140,174,0.045);}
+.week-band-3{background:rgba(217,154,61,0.045);}
+.week-band-4{background:rgba(201,116,86,0.04);}
+.week-band-5{background:rgba(47,107,79,0.06);}
+
+/* ---------------- Progress bars ---------------- */
+.pbar{height:8px; border-radius:5px; background:var(--bg-sunk); overflow:hidden;}
+.pbar > div{height:100%; border-radius:5px; background:var(--green-500);}
+
+/* ---------------- Ring (SVG progress) ---------------- */
+.ring-label{font-family:var(--font-mono); font-weight:700;}
+
+/* ---------------- Week / analytics cards ---------------- */
+.week-card{padding:16px 18px; margin-bottom:12px;}
+.week-card-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
+.week-card-title{font-weight:600; font-family:var(--font-display); font-size:16px; color:var(--green-900);}
+.week-stat-line{display:flex; justify-content:space-between; font-size:13px; padding:4px 0; color:var(--text-soft);}
+.week-stat-line b{color:var(--text); font-family:var(--font-mono);}
+
+.chart-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(230px,1fr)); gap:16px; margin-bottom:22px;}
+.chart-card{padding:18px;}
+.chart-card h3{font-family:var(--font-display); font-size:15px; font-weight:600; color:var(--green-900); margin-bottom:12px;}
+.chart-wrap{position:relative; height:200px;}
+
+/* ---------------- Calendar view ---------------- */
+.cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:8px;}
+.cal-dow{text-align:center; font-size:11px; color:var(--text-faint); font-weight:600; padding-bottom:4px;}
+.cal-cell{
+  aspect-ratio:1/0.85; border-radius:10px; border:1px solid var(--border-soft);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  cursor:pointer; background:#fff; transition:transform .1s ease;
+}
+.cal-cell:hover{transform:translateY(-2px); box-shadow:var(--shadow-sm);}
+.cal-cell.empty{visibility:hidden; cursor:default;}
+.cal-cell .cal-date{font-size:12px; font-weight:600;}
+.cal-cell .cal-dot{width:8px; height:8px; border-radius:50%; margin-top:2px;}
+.cal-excellent{background:var(--green-100); border-color:var(--green-300);}
+.cal-excellent .cal-dot{background:var(--green-700);}
+.cal-average{background:var(--amber-100); border-color:#eccb92;}
+.cal-average .cal-dot{background:var(--amber);}
+.cal-poor{background:var(--clay-100); border-color:#e6b7a4;}
+.cal-poor .cal-dot{background:var(--clay);}
+.cal-nodata{background:var(--bg-sunk); border-color:var(--border-soft);}
+.cal-nodata .cal-dot{background:var(--border);}
+.cal-today{outline:2px solid var(--green-700); outline-offset:-2px;}
+.legend-row{display:flex; gap:16px; margin-top:14px; flex-wrap:wrap;}
+.legend-item{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-soft);}
+.legend-dot{width:9px; height:9px; border-radius:50%;}
+
+/* ---------------- Goals ---------------- */
+.goal-card{padding:16px 18px; margin-bottom:12px;}
+.goal-top{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;}
+.goal-name{font-weight:600; font-size:14.5px;}
+.goal-nums{font-family:var(--font-mono); font-size:12.5px; color:var(--text-soft);}
+.goal-remain{font-size:12px; color:var(--text-faint); margin-top:6px;}
+
+/* ---------------- Modal ---------------- */
+.modal-overlay{
+  position:fixed; inset:0; background:rgba(22,30,25,0.42); backdrop-filter:blur(2px);
+  display:flex; align-items:center; justify-content:center; z-index:100; padding:20px;
+}
+.modal{
+  background:var(--surface); border-radius:var(--radius-lg); width:100%; max-width:520px;
+  max-height:88vh; overflow-y:auto; box-shadow:var(--shadow-md); padding:26px;
+}
+.modal.modal-wide{max-width:640px;}
+.modal-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;}
+.modal-head h2{font-family:var(--font-display); font-size:20px; font-weight:600; color:var(--green-900);}
+.form-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+.form-field{display:flex; flex-direction:column; gap:5px; margin-bottom:12px;}
+.form-field.full{grid-column:1/-1;}
+.form-field label{font-size:12px; font-weight:600; color:var(--text-soft);}
+.form-field input, .form-field select, .form-field textarea{
+  padding:9px 11px; border:1px solid var(--border); border-radius:9px; background:#fff; font-size:13.5px; color:var(--text);
+}
+.form-field input:focus, .form-field select:focus, .form-field textarea:focus{border-color:var(--green-500);}
+.form-field textarea{resize:vertical; min-height:60px;}
+.color-swatches{display:flex; gap:8px; flex-wrap:wrap;}
+.swatch{width:26px; height:26px; border-radius:8px; border:2px solid transparent; cursor:pointer;}
+.swatch.selected{border-color:var(--green-900); transform:scale(1.08);}
+.icon-swatches{display:flex; gap:6px; flex-wrap:wrap;}
+.icon-swatch{
+  width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center;
+  font-size:16px; border:1.5px solid var(--border); background:#fff; cursor:pointer;
+}
+.icon-swatch.selected{border-color:var(--green-700); background:var(--green-100);}
+.modal-actions{display:flex; justify-content:flex-end; gap:10px; margin-top:18px; padding-top:16px; border-top:1px solid var(--border-soft);}
+
+/* Day detail modal */
+.day-detail-stats{display:flex; gap:14px; margin-bottom:16px; flex-wrap:wrap;}
+.dd-stat{flex:1; min-width:90px; background:var(--bg-sunk); border-radius:10px; padding:10px 12px; text-align:center;}
+.dd-stat b{display:block; font-family:var(--font-mono); font-size:18px; color:var(--green-900);}
+.dd-stat span{font-size:11px; color:var(--text-soft);}
+.dd-habit{display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border-soft); font-size:13.5px;}
+.dd-habit:last-child{border-bottom:none;}
+.dd-status{width:18px; height:18px; border-radius:6px; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+.dd-status.yes{background:var(--green-700); color:#fff;}
+.dd-status.no{background:var(--border); color:transparent;}
+.dd-status svg{width:11px;height:11px;}
+
+/* Empty state */
+.empty-state{text-align:center; padding:50px 20px; color:var(--text-soft);}
+.empty-state svg{width:44px; height:44px; color:var(--text-faint); margin-bottom:12px;}
+.empty-state h3{font-family:var(--font-display); color:var(--green-900); font-size:17px; margin-bottom:6px;}
+
+/* toast */
+.toast{
+  position:fixed; bottom:26px; left:50%; transform:translateX(-50%) translateY(10px);
+  background:var(--green-900); color:#fff; padding:11px 20px; border-radius:999px;
+  font-size:13.5px; font-weight:500; box-shadow:var(--shadow-md); opacity:0; pointer-events:none;
+  transition:opacity .2s ease, transform .2s ease; z-index:200; display:flex; align-items:center; gap:8px;
+}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+/* Settings */
+.settings-block{margin-bottom:26px;}
+.settings-row{display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-bottom:1px solid var(--border-soft);}
+.settings-row:last-child{border-bottom:none;}
+.settings-label{font-size:14px; font-weight:600;}
+.settings-desc{font-size:12px; color:var(--text-soft); margin-top:2px;}
+
+.month-nav{display:flex; align-items:center; gap:12px;}
+.month-nav-label{font-family:var(--font-display); font-weight:600; font-size:16px; min-width:150px; text-align:center;}
+
+/* Trend badges */
+.trend-up{color:var(--green-700);} .trend-down{color:var(--clay);} .trend-flat{color:var(--text-soft);}
+
+/* ---------------- Responsive ---------------- */
+@media (max-width: 980px){
+  .section-row{grid-template-columns:1fr;}
+}
+@media (max-width: 760px){
+  .app-shell{flex-direction:column;}
+  .sidebar{
+    display:none;
+  }
+  .main{padding:18px 16px 100px 16px;}
+  .bottom-nav{
+    display:flex; position:fixed; bottom:0; left:0; right:0; background:var(--surface);
+    border-top:1px solid var(--border-soft); z-index:50; padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+    justify-content:space-around; box-shadow:0 -4px 14px rgba(0,0,0,0.05);
+  }
+  .bn-item{
+    display:flex; flex-direction:column; align-items:center; gap:2px; background:none; border:none;
+    color:var(--text-faint); font-size:9.5px; font-weight:600; padding:5px 4px; border-radius:8px; flex:1;
+  }
+  .bn-item svg{width:19px; height:19px;}
+  .bn-item.active{color:var(--green-700);}
+  .form-grid{grid-template-columns:1fr;}
+  .hero-banner{flex-direction:column; align-items:flex-start; gap:16px;}
+  .stat-grid{grid-template-columns:repeat(2,1fr);}
+  .month-grid .habit-label-col{min-width:120px; max-width:120px;}
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <nav class="sidebar" id="sidebar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none">
+        <circle cx="16" cy="16" r="15" stroke="#2F6B4F" stroke-width="1.4"/>
+        <path d="M16 24V13" stroke="#2F6B4F" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M16 13C16 9 12 8 9 9C9 13 12 15.5 16 15.5" fill="#8FBF9F" stroke="#2F6B4F" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M16 16.5C16 12.5 20 11 23 12C23 16 20 18.5 16 18.5" fill="#4C8A68" stroke="#2F6B4F" stroke-width="1.2" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand-name">Grove</span>
+    </div>
+    <button class="nav-item" data-view="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-item" data-view="today">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      Today
+    </button>
+    <button class="nav-item" data-view="habits">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      Habits
+    </button>
+    <button class="nav-item" data-view="calendar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      Calendar
+    </button>
+    <button class="nav-item" data-view="weekly">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16l4-6 4 4 5-8"/></svg>
+      Weekly
+    </button>
+    <button class="nav-item" data-view="monthly">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      Monthly
+    </button>
+    <button class="nav-item" data-view="analytics">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 21H4.6a1 1 0 0 1-1-1.1V4"/><path d="M7 15l4-6 3 3 5-7"/></svg>
+      Analytics
+    </button>
+    <button class="nav-item" data-view="goals">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
+      Goals
+    </button>
+    <div class="nav-spacer"></div>
+    <button class="nav-item" data-view="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      Settings
+    </button>
+    <div class="sidebar-foot">Grove · local &amp; private<br>Your data stays on this device.</div>
+  </nav>
+
+  <main class="main">
+    <div class="view" id="view-dashboard"></div>
+    <div class="view" id="view-today"></div>
+    <div class="view" id="view-habits"></div>
+    <div class="view" id="view-calendar"></div>
+    <div class="view" id="view-weekly"></div>
+    <div class="view" id="view-monthly"></div>
+    <div class="view" id="view-analytics"></div>
+    <div class="view" id="view-goals"></div>
+    <div class="view" id="view-settings"></div>
+  </main>
+</div>
+
+<nav class="bottom-nav" id="bottomNav">
+  <button class="bn-item" data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Home</button>
+  <button class="bn-item" data-view="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Today</button>
+  <button class="bn-item" data-view="monthly"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>Month</button>
+  <button class="bn-item" data-view="analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 21H4.6a1 1 0 0 1-1-1.1V4"/><path d="M7 15l4-6 3 3 5-7"/></svg>Stats</button>
+  <button class="bn-item" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9"/></svg>More</button>
+</nav>
+
+<div id="modalRoot"></div>
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
